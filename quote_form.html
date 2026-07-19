@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>見積依頼</title>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+  :root {
+    --ink: #1c2b3a;
+    --sub: #5b6b7a;
+    --line-green: #06c755;
+    --bg: #f5f7f8;
+    --card: #ffffff;
+    --border: #e1e6ea;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    padding: 20px 16px 40px;
+  }
+  h1 { font-size: 19px; margin: 4px 0 2px; }
+  .lead { color: var(--sub); font-size: 13px; margin-bottom: 20px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+  .card-title { font-size: 13px; font-weight: 700; color: var(--sub); letter-spacing: .04em; margin-bottom: 12px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
+  label:first-of-type { margin-top: 0; }
+  input[type=date], input[type=time], input[type=text], select {
+    width: 100%; padding: 11px 12px; border: 1px solid var(--border); border-radius: 8px;
+    font-size: 15px; background: #fafbfc; color: var(--ink);
+  }
+  .toggle-row { display: flex; gap: 8px; margin-top: 6px; }
+  .toggle-row button {
+    flex: 1; padding: 10px 0; border-radius: 8px; border: 1px solid var(--border);
+    background: #fafbfc; font-size: 14px; color: var(--sub);
+  }
+  .toggle-row button.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .submit-btn {
+    width: 100%; padding: 14px; margin-top: 6px; border: none; border-radius: 10px;
+    background: var(--line-green); color: #fff; font-size: 15px; font-weight: 700;
+  }
+  .submit-btn:disabled { opacity: .5; }
+  .status { text-align: center; font-size: 13px; color: var(--sub); margin-top: 10px; min-height: 18px; }
+</style>
+</head>
+<body>
+  <h1>お見積り依頼</h1>
+  <p class="lead">集荷先・輸送先の情報をご入力ください。内容確認後にご連絡します。</p>
+
+  <div class="card">
+    <div class="card-title">集荷について</div>
+    <label>集荷希望日</label>
+    <input type="date" id="pickupDate">
+    <label>集荷希望時間</label>
+    <input type="time" id="pickupTime">
+    <label>集荷先住所</label>
+    <input type="text" id="pickupAddress" placeholder="例:大阪府大阪市〇〇区〇〇1-2-3">
+    <label>集荷先にエレベーターはありますか</label>
+    <div class="toggle-row" data-group="pickupElevator">
+      <button type="button" data-value="あり">あり</button>
+      <button type="button" data-value="なし(階段)">なし(階段)</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">輸送について</div>
+    <label>輸送希望日</label>
+    <input type="date" id="deliveryDate">
+    <label>輸送希望時間</label>
+    <input type="time" id="deliveryTime">
+    <label>輸送先住所</label>
+    <input type="text" id="deliveryAddress" placeholder="例:大阪府大阪市〇〇区〇〇4-5-6">
+    <label>輸送先にエレベーターはありますか</label>
+    <div class="toggle-row" data-group="deliveryElevator">
+      <button type="button" data-value="あり">あり</button>
+      <button type="button" data-value="なし(階段)">なし(階段)</button>
+    </div>
+  </div>
+
+  <button class="submit-btn" id="submitBtn">この内容で見積を依頼する</button>
+  <div class="status" id="status"></div>
+
+<script>
+  const LIFF_ID = 'あなたのLIFF ID(見積依頼用)';
+  const WEBAPP_URL = 'このGASのWebアプリURL';
+
+  const selected = { pickupElevator: null, deliveryElevator: null };
+  document.querySelectorAll('.toggle-row').forEach(row => {
+    row.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        row.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selected[row.dataset.group] = btn.dataset.value;
+      });
+    });
+  });
+
+  liff.init({ liffId: LIFF_ID }).catch(err => {
+    document.getElementById('status').textContent = 'LIFFの初期化に失敗しました';
+  });
+
+  document.getElementById('submitBtn').addEventListener('click', async () => {
+    const statusEl = document.getElementById('status');
+    const payload = {
+      action: 'submitQuote',
+      userId: liff.getContext() ? liff.getContext().userId : null,
+      pickupDate: document.getElementById('pickupDate').value,
+      pickupTime: document.getElementById('pickupTime').value,
+      pickupAddress: document.getElementById('pickupAddress').value,
+      pickupElevator: selected.pickupElevator,
+      deliveryDate: document.getElementById('deliveryDate').value,
+      deliveryTime: document.getElementById('deliveryTime').value,
+      deliveryAddress: document.getElementById('deliveryAddress').value,
+      deliveryElevator: selected.deliveryElevator,
+    };
+
+    if (!payload.pickupAddress || !payload.deliveryAddress) {
+      statusEl.textContent = '集荷先・輸送先住所を入力してください';
+      return;
+    }
+
+    document.getElementById('submitBtn').disabled = true;
+    statusEl.textContent = '送信中です…';
+
+    try {
+      await fetch(WEBAPP_URL, { method: 'POST', body: JSON.stringify(payload) });
+      statusEl.textContent = '送信しました。トーク画面に戻ってお待ちください。';
+      setTimeout(() => liff.closeWindow(), 1500);
+    } catch (e) {
+      statusEl.textContent = '送信に失敗しました。時間をおいて再度お試しください。';
+      document.getElementById('submitBtn').disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

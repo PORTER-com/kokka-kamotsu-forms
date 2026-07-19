@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>運送申込書</title>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+  :root { --ink:#1c2b3a; --sub:#5b6b7a; --line-green:#06c755; --bg:#f5f7f8; --card:#fff; --border:#e1e6ea; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; background:var(--bg); color:var(--ink); padding:20px 16px 40px; }
+  h1 { font-size:19px; margin:4px 0 2px; }
+  .lead { color:var(--sub); font-size:13px; margin-bottom:20px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:14px; }
+  label { display:block; font-size:13px; font-weight:600; margin:12px 0 6px; }
+  label:first-of-type { margin-top:0; }
+  input, textarea { width:100%; padding:11px 12px; border:1px solid var(--border); border-radius:8px; font-size:15px; background:#fafbfc; color:var(--ink); font-family:inherit; }
+  textarea { resize:vertical; min-height:70px; }
+  .submit-btn { width:100%; padding:14px; margin-top:6px; border:none; border-radius:10px; background:var(--line-green); color:#fff; font-size:15px; font-weight:700; }
+  .submit-btn:disabled { opacity:.5; }
+  .status { text-align:center; font-size:13px; color:var(--sub); margin-top:10px; min-height:18px; }
+  .terms-link { display:block; text-align:center; font-size:13px; color:var(--sub); margin-top:14px; text-decoration:underline; }
+</style>
+</head>
+<body>
+  <h1>運送申込書</h1>
+  <p class="lead">内容確認後、控えのPDFをLINEでお送りします。</p>
+
+  <div class="card">
+    <label>お名前・会社名</label>
+    <input type="text" id="customerName" placeholder="例:山田太郎">
+    <label>集荷先住所</label>
+    <input type="text" id="pickupAddress">
+    <label>輸送先住所</label>
+    <input type="text" id="deliveryAddress">
+    <label>荷物の内容</label>
+    <input type="text" id="itemDetail" placeholder="例:段ボール3箱・冷蔵庫1台">
+    <label>備考</label>
+    <textarea id="remarks" placeholder="ご要望があればご記入ください"></textarea>
+  </div>
+
+  <button class="submit-btn" id="submitBtn">この内容で申し込む</button>
+  <div class="status" id="status"></div>
+  <a class="terms-link" id="termsLink" href="#" target="_blank">運送約款を確認する</a>
+
+<script>
+  const LIFF_ID = 'あなたのLIFF ID(申込書用)';
+  const WEBAPP_URL = 'このGASのWebアプリURL';
+  const TERMS_PDF_URL = '運送約款PDFの共有リンク'; // Code.gs内のTERMS_PDF_URLと同じものを設定
+
+  document.getElementById('termsLink').href = TERMS_PDF_URL;
+
+  liff.init({ liffId: LIFF_ID }).catch(() => {
+    document.getElementById('status').textContent = 'LIFFの初期化に失敗しました';
+  });
+
+  document.getElementById('submitBtn').addEventListener('click', async () => {
+    const statusEl = document.getElementById('status');
+    const payload = {
+      action: 'submitApplication',
+      userId: liff.getContext() ? liff.getContext().userId : null,
+      customerName: document.getElementById('customerName').value,
+      pickupAddress: document.getElementById('pickupAddress').value,
+      deliveryAddress: document.getElementById('deliveryAddress').value,
+      itemDetail: document.getElementById('itemDetail').value,
+      remarks: document.getElementById('remarks').value,
+    };
+
+    if (!payload.customerName || !payload.pickupAddress || !payload.deliveryAddress) {
+      statusEl.textContent = 'お名前・住所を入力してください';
+      return;
+    }
+
+    document.getElementById('submitBtn').disabled = true;
+    statusEl.textContent = '送信中です…';
+
+    try {
+      await fetch(WEBAPP_URL, { method: 'POST', body: JSON.stringify(payload) });
+      statusEl.textContent = '送信しました。まもなくLINEに控えPDFが届きます。';
+      setTimeout(() => liff.closeWindow(), 1500);
+    } catch (e) {
+      statusEl.textContent = '送信に失敗しました。時間をおいて再度お試しください。';
+      document.getElementById('submitBtn').disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
